@@ -95,6 +95,30 @@ interface PairingInboxItemIpc {
   read: boolean;
 }
 
+contextBridge.exposeInMainWorld('liveflowBridge', {
+  request: (request: unknown) => ipcRenderer.invoke('host:liveflow-request', request),
+  lock: () => ipcRenderer.invoke('host:liveflow-lock'),
+  unlock: () => ipcRenderer.invoke('host:liveflow-unlock'),
+  claim: (uid: string) => ipcRenderer.invoke('host:liveflow-claim', uid),
+  onFlush: (handler: (locked: boolean) => Promise<boolean>) => {
+    ipcRenderer.on('liveflow:flush', async (_event, id: number, locked: boolean) => {
+      let ok = false;
+      try { ok = await handler(locked); } catch { /* fail closed */ }
+      ipcRenderer.send('host:liveflow-flushed', id, ok);
+    });
+  },
+  listen: (handler: (message: unknown) => unknown) => {
+    ipcRenderer.on('liveflow:request', (_event, message) => {
+      try {
+        const reply = handler(message);
+        ipcRenderer.send('host:liveflow-reply', message.id, reply);
+      } catch {
+        ipcRenderer.send('host:liveflow-reply', message.id, { data: null, error: 'Flow transaction failed' });
+      }
+    });
+  },
+});
+
 contextBridge.exposeInMainWorld('electronAPI', {
   /** Absolute filesystem path of a dropped/selected `File`. Electron 32+
    *  removed the `File.path` property, so drag-to-open resolves it through

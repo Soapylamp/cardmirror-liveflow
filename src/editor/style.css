@@ -18074,9 +18074,9 @@ body { --liveflow-width: min(42vw, 680px); }
   z-index: 101;
 }
 #liveflow-sidebar[hidden], html.pmd-home-active #liveflow-sidebar,
-body.pmd-multi-doc #liveflow-sidebar, body.pmd-mobile #liveflow-sidebar,
+body.pmd-mobile #liveflow-sidebar,
 body.pmd-recovery-active #liveflow-sidebar,
-body.pmd-multi-doc #liveflow-toggle, body.pmd-mobile #liveflow-toggle,
+body.pmd-mobile #liveflow-toggle,
 body.pmd-recovery-active #liveflow-toggle { display: none; }
 body.liveflow-open:not(.pmd-multi-doc):not(.pmd-mobile):not(.pmd-recovery-active) :is(#app, #comments-column, #speech-doc-banner) {
   right: var(--liveflow-width);
@@ -18123,3 +18123,13 @@ body.liveflow-open.liveflow-collapsed:not(.pmd-multi-doc):not(.pmd-mobile):not(.
 #liveflow-sidebar.lf-collapsed > :not(.lf-collapsed-bar) { display: none; }
 .lf-collapsed-bar[hidden] { display: none; }
 .lf-collapsed-bar { flex-direction: column; gap: 3px; padding: 4px 0; }
+
+/* Reserve room for the shared flow in the existing multi-document workspace. */
+body.liveflow-open.pmd-multi-doc:not(.pmd-mobile):not(.pmd-recovery-active) #app { margin-right: var(--liveflow-width); }
+body.liveflow-open.pmd-multi-doc.liveflow-collapsed #app { margin-right: var(--lf-collapsed-width); }
+body.liveflow-condensed:not(.liveflow-collapsed) { --lf-condensed-width: min(42vw, 420px); }
+body.liveflow-condensed:not(.liveflow-collapsed) #liveflow-sidebar { width: var(--lf-condensed-width); }
+body.liveflow-open.liveflow-condensed:not(.liveflow-collapsed):not(.pmd-multi-doc):not(.pmd-mobile):not(.pmd-recovery-active) :is(#app, #comments-column, #speech-doc-banner) { right: var(--lf-condensed-width); }
+body.liveflow-open.liveflow-condensed.pmd-multi-doc:not(.liveflow-collapsed) #app { margin-right: var(--lf-condensed-width); }
+#liveflow-sidebar.lf-condensed table { width: 100%; }
+#liveflow-sidebar [hidden] { display: none; }

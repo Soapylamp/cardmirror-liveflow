@@ -1,3 +1,4 @@
+import { markLiveFlowSpeech } from './liveflow-data.js';
 /**
  * Editor entry module.
  *
@@ -32,7 +33,7 @@ import { nativeBytesToDocx } from './native-to-docx.js';
 import type { Thread, Comment } from './comments-plugin.js';
 import type { LocalComment } from './learn-store.js';
 import { NavigationPanel } from './nav-panel.js';
-import { installLiveFlowSidebar } from './liveflow-sidebar.js';
+import { installLiveFlowSidebar, withLiveFlowBarrier } from './liveflow-sidebar.js';
 import { initUpdateChip } from './update-chip.js';
 import { mountTimerUI } from './timer-ui.js';
 import { initTimerAudio } from './timer-audio.js';
@@ -929,14 +930,14 @@ async function runNewSpeechDocumentSingleDoc(): Promise<void> {
   if (!speechName) return;
   const trimmed = speechName;
 
-  const format = settings.get('defaultSpeechDocFormat');
+  const format = 'cmir' as const;
   const initialFilename = formatSpeechFilename(trimmed, format);
   // Pocket heading is the filename minus its extension when the
   // user has opted in; otherwise start fully blank. Off case lets
   // users title their speeches inline rather than via the chip.
-  const docNode = settings.get('includeSpeechDocPocket')
+  const docNode = markLiveFlowSpeech(settings.get('includeSpeechDocPocket')
     ? makeSpeechBlankDoc(initialFilename.replace(/\.(cmir|docx)$/i, ''))
-    : makeBlankNewDoc();
+    : makeBlankNewDoc());
 
   let docBytes: Uint8Array;
   try {
@@ -7831,7 +7832,7 @@ function mountFreshBlankDoc(): void {
  *  actually closing the window. */
 async function handleCloseDocToHome(): Promise<void> {
   try {
-    await handleCloseDocToHomeInner();
+    await withLiveFlowBarrier(handleCloseDocToHomeInner);
   } catch (err) {
     // Fail safe: a crash mid-flow reads as "didn't close" with a reason —
     // not a Home click that silently does nothing. The doc stays open.
@@ -8430,16 +8431,16 @@ async function createSpeechDocInPlace(): Promise<boolean> {
     okLabel: 'Create',
   });
   if (!speechName) return false;
-  const format = settings.get('defaultSpeechDocFormat');
+  const format = 'cmir' as const;
   const filename = formatSpeechFilename(speechName, format);
-  const docNode = settings.get('includeSpeechDocPocket')
+  const docNode = markLiveFlowSpeech(settings.get('includeSpeechDocPocket')
     ? makeSpeechBlankDoc(filename.replace(/\.(cmir|docx)$/i, ''))
-    : makeNewDocBody();
+    : makeNewDocBody());
   void clearCurrentJournal();
   mountView(docNode);
   singleDocHost.filename = null;
   setCurrentDocHandle(null);
-  singleDocHost.format = null;
+  singleDocHost.format = format;
   singleDocHost.uid = newSessionDocUid();
   singleDocHost.docId = null; // new doc → minted on first save
   markCurrentDocClean();
@@ -8746,6 +8747,7 @@ async function serializeForSave(
   }
   const allThreads = [...baseThreads, ...extraThreads];
   const threadsOpt = allThreads.length > 0 ? { threads: allThreads } : {};
+  exportDocNode = exportDocNode.type.create({ ...exportDocNode.attrs, liveflow: format === 'cmir' && docId ? liveDoc.attrs.liveflow : null }, exportDocNode.content, exportDocNode.marks);
   if (format === 'cmir') {
     // Async gzip: the DEFLATE runs off the main thread, so autosave's
     // debounced firing doesn't stall typing (manual saves get the same
@@ -8830,7 +8832,7 @@ export async function runSaveAsFlow(): Promise<boolean> {
   // the window doing the file work then takes the new path over.
   try {
     await remoteWindow?.whenSettled();
-    const ok = await runSaveAsFlowInner();
+    const ok = await withLiveFlowBarrier(runSaveAsFlowInner);
     if (ok) announceSavedToSiblingWindows();
     return ok;
   } catch (err) {
@@ -8851,7 +8853,8 @@ async function runSaveAsFlowInner(): Promise<boolean> {
   // Existing on-disk handle wins (preserves the file's current
   // format on Save As); otherwise honor the user's preferred
   // default for new docs.
-  const defaultFormat: 'cmir' | 'docx' = file.format ?? settings.get('defaultSaveFormat');
+  const ownsFlow = !!view?.state.doc.attrs.liveflow;
+  const defaultFormat: 'cmir' | 'docx' = ownsFlow ? 'cmir' : file.format ?? settings.get('defaultSaveFormat');
   const choice = await openSaveAs({
     initialFilename: suggestedName,
     defaultFormat,
@@ -8880,6 +8883,10 @@ async function runSaveAsFlowInner(): Promise<boolean> {
     !choice.includeAiThreads &&
     !choice.markedCardsOnly &&
     choice.numbering === 'keep';
+  if (ownsFlow && isFullSave && choice.format === 'docx') {
+    void alertDialog('Save the working Speech Document as .cmir. Use Send Doc for a Word copy.');
+    return false;
+  }
   // A full Save As is a distinct logical doc → fork a new docId (the
   // original file keeps its own). Derived/lossy exports get no docId
   // (clean copies). Works in both layouts via the focused-doc identity.
@@ -9266,7 +9273,7 @@ export async function runSaveFlow(): Promise<boolean> {
   try {
     // Everything typed here must be in the document before it is written.
     await remoteWindow?.whenSettled();
-    const ok = await runSaveFlowInner();
+    const ok = await withLiveFlowBarrier(runSaveFlowInner);
     if (ok) announceSavedToSiblingWindows();
     return ok;
   } catch (err) {
@@ -9999,7 +10006,7 @@ async function handleUserCloseRequest(): Promise<void> {
   const electronHost = getElectronHost();
   if (!electronHost) return;
   try {
-    await handleUserCloseRequestInner(electronHost);
+    await withLiveFlowBarrier(() => handleUserCloseRequestInner(electronHost));
   } catch (err) {
     // Fail SAFE. Every path through the close flow must end in closeSelf()
     // or cancelClose(); an escaped throw ran NEITHER — a pending macOS quit

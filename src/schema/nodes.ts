@@ -164,7 +164,7 @@ const BLOCK_CONTENT =
 
 export const nodes: { [name: string]: NodeSpec } = {
   /** Top-level container. Sequence of block-level content. */
-  doc: { content: BLOCK_CONTENT },
+  doc: { content: BLOCK_CONTENT, attrs: { liveflow: { default: null } } },
 
   /** A run of inline content. Plain text + marks. */
   text: { group: 'inline' },

@@ -1,3 +1,5 @@
+import { withLiveFlowBarrier } from './liveflow-sidebar.js';
+import { markLiveFlowSpeech } from './liveflow-data.js';
 /**
  * Multi-pane workspace shell.
  *
@@ -1002,7 +1004,7 @@ class Slot {
    *  the doc has unsaved changes; clean docs close immediately. */
   async closeVisible(opts?: { modeSwitch?: boolean }): Promise<boolean> {
     try {
-      return await this.closeVisibleInner(opts);
+      return await withLiveFlowBarrier(() => this.closeVisibleInner(opts));
     } catch (err) {
       // Fail safe: a crash mid-close must read as "didn't close" (false)
       // with a visible reason — not a silently dead ✕ click. Same
@@ -3686,7 +3688,7 @@ class MultiPaneShell {
       ? slotPlanForSpeech(settings.get('arrangeSpeechSide')).speechSlot
       : await this.promptForSlot(`Speech ${trimmed}`);
     if (!target) return;
-    const format = settings.get('defaultSpeechDocFormat');
+    const format = 'cmir' as const;
     const filename = formatSpeechFilename(trimmed, format);
     const includePocket = settings.get('includeSpeechDocPocket');
     // With pocket: Pocket heading carrying the filename (sans
@@ -3694,9 +3696,9 @@ class MultiPaneShell {
     // row reads e.g. "Speech 2AC 5-15 12-30AM". Without: a fully
     // blank doc (one paragraph) for users who'd rather title
     // inline.
-    const doc = includePocket
+    const doc = markLiveFlowSpeech(includePocket
       ? makeSpeechBlankDoc(filename.replace(/\.(cmir|docx)$/i, ''))
-      : makeBlankDoc();
+      : makeBlankDoc());
     const slot = this.slots[target];
     // Format follows the user's `defaultSpeechDocFormat` setting —
     // `.docx` (Verbatim parity) by default, `.cmir` for autosave-

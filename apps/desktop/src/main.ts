@@ -2409,7 +2409,9 @@ function focusExistingOwner(p: string, excludeWinId?: number): boolean {
 
 /** Broadcast the current speech state to every window's renderer.
  *  Renderers reflect it in their UI (speech-mark button, etc.). */
+let liveflowEpoch = 0;
 function broadcastSpeechState(): void {
+  liveflowEpoch++;
   const payload = speechRegistration
     ? { uid: speechRegistration.uid }
     : { uid: null };
@@ -2932,8 +2934,95 @@ ipcMain.handle('host:speech-set', async (event, uid: string | null) => {
   // legacy "Mark Active as Speech" path where caller == owner.
   const ownerId = docOwners.get(uid);
   const targetId = ownerId ?? senderWin.id;
+  if (speechRegistration?.uid === uid && speechRegistration.windowId === targetId) return;
   speechRegistration = { uid, windowId: targetId };
   broadcastSpeechState();
+});
+
+// A manual save/close barrier freezes flow controls and waits for each
+// registered renderer to drain its local edit queue. The owner still accepts
+// edits during the drain. No file IO or external integration is added here.
+let flowBarrier: { sender: number; depth: number; ready: Promise<boolean>; targets: number[]; sealed: boolean; detach: () => void } | null = null;
+let flowFlushId = 0;
+const flowFlushPending = new Map<number, { sender: number; finish: (ok: boolean) => void }>();
+function flushFlowWindow(win: BrowserWindow): Promise<boolean> {
+  return new Promise(resolve => {
+    const id = ++flowFlushId;
+    const finish = (ok: boolean) => { clearTimeout(timer); flowFlushPending.delete(id); resolve(ok); };
+    const timer = setTimeout(() => finish(false), 10000);
+    flowFlushPending.set(id, { sender: win.webContents.id, finish });
+    try { win.webContents.send('liveflow:flush', id, true); } catch { finish(false); }
+  });
+}
+function releaseFlowBarrier(): void {
+  const barrier = flowBarrier;
+  flowBarrier = null;
+  if (!barrier) return;
+  barrier.detach();
+  for (const id of barrier.targets) {
+    const win = BrowserWindow.fromId(id);
+    if (win && !win.isDestroyed()) {
+      try { win.webContents.send('liveflow:flush', 0, false); } catch { /* window closed */ }
+    }
+  }
+}
+ipcMain.on('host:liveflow-flushed', (event, id: number, ok: boolean) => {
+  const pending = flowFlushPending.get(id);
+  if (pending?.sender === event.sender.id) pending.finish(ok === true);
+});
+ipcMain.handle('host:liveflow-lock', async event => {
+  if (flowBarrier) {
+    if (flowBarrier.sender !== event.sender.id) return false;
+    flowBarrier.depth++;
+    return flowBarrier.ready;
+  }
+  const targets = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && (windowDocs.get(w.id)?.size ?? 0) > 0);
+  const ready = Promise.all(targets.map(flushFlowWindow)).then(results => results.every(Boolean));
+  const sender = event.sender;
+  const onDestroyed = () => { if (flowBarrier === barrier) releaseFlowBarrier(); };
+  const barrier = { sender: sender.id, depth: 1, ready, targets: targets.map(w => w.id), sealed: false,
+    detach: () => { sender.removeListener('destroyed', onDestroyed); } };
+  flowBarrier = barrier;
+  sender.once('destroyed', onDestroyed);
+  const ok = await ready;
+  if (!ok && flowBarrier === barrier) releaseFlowBarrier();
+  if (ok && flowBarrier === barrier) barrier.sealed = true;
+  return ok && flowBarrier === barrier;
+});
+ipcMain.handle('host:liveflow-unlock', event => {
+  if (flowBarrier?.sender === event.sender.id && --flowBarrier.depth === 0) releaseFlowBarrier();
+});
+// Restore a native flow document only when no other speech owner exists.
+ipcMain.handle('host:liveflow-claim', (event, uid: string) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || speechRegistration || flowBarrier || docOwners.get(uid) !== win.id) return false;
+  speechRegistration = { uid, windowId: win.id };
+  broadcastSpeechState();
+  return true;
+});
+
+// Route requests to the actual document owner; only its acknowledgement counts.
+let liveflowRequestId = 0;
+const liveflowPending = new Map<number, { sender: number; finish: (reply: unknown) => void }>();
+ipcMain.handle('host:liveflow-request', async (_event, request: { uid: string; epoch?: number; edits?: unknown }) => {
+  const registration = speechRegistration;
+  const epoch = liveflowEpoch;
+  if (request.edits && flowBarrier?.sealed) return { data: null, error: 'Flow is saving or closing; retry after it finishes' };
+  if (!registration || registration.uid !== request?.uid || (request.edits && request.epoch !== epoch)) return { data: null, error: 'Speech Document changed' };
+  const target = BrowserWindow.fromId(registration.windowId);
+  if (!target || target.isDestroyed()) return { data: null, error: 'Speech Document closed' };
+  const id = ++liveflowRequestId;
+  return new Promise(resolve => {
+    const finish = (reply: unknown) => { clearTimeout(timer); liveflowPending.delete(id); resolve(reply); };
+    const timer = setTimeout(() => finish({ data: null, error: 'Speech Document did not acknowledge' }), 5000);
+    liveflowPending.set(id, { sender: target.webContents.id, finish });
+    try { target.webContents.send('liveflow:request', { id, request, epoch }); }
+    catch { finish({ data: null, error: 'Speech Document unavailable' }); }
+  });
+});
+ipcMain.on('host:liveflow-reply', (event, id: number, reply: unknown) => {
+  const pending = liveflowPending.get(id);
+  if (pending?.sender === event.sender.id) pending.finish(reply);
 });
 
 ipcMain.handle('host:speech-get', async () => {

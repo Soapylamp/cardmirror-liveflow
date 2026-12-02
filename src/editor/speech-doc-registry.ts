@@ -216,7 +216,11 @@ class ElectronSpeechDocResolver extends DefaultSpeechDocResolver {
   override registerView(uid: string, view: EditorView, opts?: RegisterViewOptions): void {
     const wasNew = !this.views.has(uid);
     super.registerView(uid, view, opts);
-    if (wasNew) void this.host.docRegister(uid);
+    if (wasNew) void this.host.docRegister(uid).then(() => {
+      if (!view.state.doc.attrs.liveflow || this.viewForUid(uid) !== view) return;
+      const bridge = (window as unknown as { liveflowBridge?: { claim(uid: string): Promise<boolean> } }).liveflowBridge;
+      void bridge?.claim(uid).catch(console.error);
+    });
   }
 
   override unregisterView(uid: string): void {

@@ -30,11 +30,12 @@ export interface DocMenuSection {
   items: DocMenuItem[];
 }
 
+let openAnchor: HTMLElement | null = null;
 let openMenuEl: HTMLElement | null = null;
 let onDocPointerDown: ((e: PointerEvent) => void) | null = null;
 let onDocKey: ((e: KeyboardEvent) => void) | null = null;
 
-function closeMenu(): void {
+export function closeDocMenu(): void {
   if (!openMenuEl) return;
   // Drop tooltip refs to the menu's buttons before detaching, so
   // the controller's targets array doesn't accumulate stale
@@ -44,6 +45,8 @@ function closeMenu(): void {
   }
   openMenuEl.remove();
   openMenuEl = null;
+  openAnchor?.setAttribute('aria-expanded', 'false');
+  openAnchor = null;
   if (onDocPointerDown) document.removeEventListener('pointerdown', onDocPointerDown);
   if (onDocKey) document.removeEventListener('keydown', onDocKey, true);
   onDocPointerDown = null;
@@ -54,10 +57,12 @@ export function openDocMenu(
   anchor: HTMLElement,
   view: EditorView | null,
   sections: DocMenuSection[],
+  options?: { runWithoutView?: boolean; onSelect?: (item: DocMenuItem) => void; restoreFocus?: boolean },
 ): void {
   if (openMenuEl) {
-    closeMenu();
-    return;
+    const sameAnchor = openAnchor === anchor;
+    closeDocMenu();
+    if (sameAnchor) return;
   }
   const menu = document.createElement('div');
   menu.className = 'pmd-doc-menu';
@@ -67,7 +72,7 @@ export function openDocMenu(
     const header = document.createElement('div');
     header.className = 'pmd-doc-menu-section-title';
     header.textContent = section.title;
-    menu.appendChild(header);
+    if (section.title) menu.appendChild(header);
 
     for (const item of section.items) {
       const btn = document.createElement('button');
@@ -77,8 +82,10 @@ export function openDocMenu(
       btn.addEventListener('mousedown', (e) => e.preventDefault());
       btn.addEventListener('click', () => {
         if (view) item.run(view);
-        closeMenu();
-        view?.focus();
+        else if (options?.runWithoutView) options.onSelect?.(item);
+        closeDocMenu();
+        if (options?.restoreFocus) anchor.focus();
+        else view?.focus();
       });
       if (item.commandId) {
         registerRibbonTooltip({ el: btn, commandId: item.commandId, kind: 'menuItem' });
@@ -96,15 +103,16 @@ export function openDocMenu(
 
   const rect = anchor.getBoundingClientRect();
   menu.style.top = `${rect.bottom + 2}px`;
-  menu.style.left = `${rect.left}px`;
+  menu.style.left = `${options ? Math.max(0, Math.min(rect.left, window.innerWidth - menu.offsetWidth)) : rect.left}px`;
 
   openMenuEl = menu;
+  openAnchor = anchor;
   anchor.setAttribute('aria-expanded', 'true');
 
   onDocPointerDown = (e: PointerEvent) => {
     const t = e.target as Node | null;
     if (t && (menu.contains(t) || anchor.contains(t))) return;
-    closeMenu();
+    closeDocMenu();
     anchor.setAttribute('aria-expanded', 'false');
   };
   onDocKey = (e: KeyboardEvent) => {
@@ -114,7 +122,7 @@ export function openDocMenu(
     if (isAnyOverlayOpen()) return;
     e.preventDefault();
     e.stopPropagation();
-    closeMenu();
+    closeDocMenu();
     anchor.setAttribute('aria-expanded', 'false');
   };
   document.addEventListener('pointerdown', onDocPointerDown);

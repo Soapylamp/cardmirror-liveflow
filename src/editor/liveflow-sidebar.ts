@@ -1,3 +1,4 @@
+import { openDocMenu, closeDocMenu } from './doc-menu-ui.js';
 /** Window-local debate sheets; no document transactions or file IO. */
 const speeches = ['1AC', '1NC', '2AC', 'Block', '1AR', '2NR', '2AR'] as const;
 const aff = new Set(['1AC', '2AC', '1AR', '2AR']);
@@ -38,10 +39,10 @@ export function installLiveFlowSidebar(): void {
   const toolbar = document.createElement('div'); toolbar.className = 'liveflow-toolbar';
   const tabs = document.createElement('div'); tabs.className = 'liveflow-tabs';
   function group(label: string, ...controls: HTMLElement[]) {
-    const g = document.createElement('div'); g.className = 'lf-ribbon-group';
-    const line = document.createElement('div'); line.className = 'lf-ribbon-controls'; line.append(...controls);
-    const caption = document.createElement('span'); caption.textContent = label;
-    g.append(line, caption); toolbar.append(g);
+    const g = document.createElement('div'); g.className = 'lf-ribbon-group ribbon-section';
+    g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
+    for (const control of controls) if (control instanceof HTMLButtonElement) control.classList.add('ribbon-doc-menu-btn');
+    g.append(...controls); toolbar.append(g);
   }
   const zoomLabel = document.createElement('span'); zoomLabel.textContent = '100%';
   function changeZoom(delta: number) {
@@ -49,10 +50,22 @@ export function installLiveFlowSidebar(): void {
     zoomLabel.textContent = `${zoom}%`;
     panel.style.setProperty('--lf-scale', String(zoom / 100)); resizeFields();
   }
-  const quantity = document.createElement('input'); quantity.type = 'number'; quantity.min = '1'; quantity.max = '100'; quantity.value = '1'; quantity.setAttribute('aria-label', 'Number of sheets to add');
+  const quantity = document.createElement('input'); quantity.type = 'text'; quantity.inputMode = 'numeric'; quantity.autocomplete = 'off'; quantity.spellcheck = false; quantity.className = 'ribbon-font-size-input'; quantity.value = '1'; quantity.setAttribute('aria-label', 'Number of sheets to add');
+  const quantityControl = document.createElement('div'); quantityControl.className = 'ribbon-color-control ribbon-font-size-control';
+  function icon(name: string) { const span = document.createElement('span'); span.className = `pmd-icon pmd-icon-${name}`; span.setAttribute('aria-hidden', 'true'); return span; }
+  const quantityPicker = button('', () => {
+    openDocMenu(quantityPicker, null, [{title: '', items: [1, 2, 3, 4, 5, 10, 15, 20, 50, 100].map(n => ({label: String(n), run: () => {}}))}], {
+      runWithoutView: true, restoreFocus: true, onSelect: item => { quantity.value = item.label; quantity.setCustomValidity(''); },
+    });
+  });
+  quantityPicker.className = 'ribbon-color-arrow'; quantityPicker.title = 'Number of sheets'; quantityPicker.setAttribute('aria-label', 'Number of sheets'); quantityPicker.setAttribute('aria-haspopup', 'true'); quantityPicker.setAttribute('aria-expanded', 'false'); quantityPicker.append(icon('chevron-down'));
+  quantityControl.append(quantity, quantityPicker);
+  quantity.addEventListener('input', () => quantity.setCustomValidity(''));
+  function validateQuantity() { const n = Number(quantity.value); const valid = /^\d+$/.test(quantity.value.trim()) && Number.isInteger(n) && n >= 1 && n <= 100; quantity.setCustomValidity(valid ? '' : 'Enter a whole number from 1 to 100.'); return valid; }
+  quantity.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); if (validateQuantity()) quantity.blur(); else quantity.reportValidity(); } });
   function newSheet(side: Sheet['side']) {
     const count = Number(quantity.value);
-    if (!Number.isInteger(count) || count < 1 || count > 100) { quantity.reportValidity(); quantity.focus(); return; }
+    if (!validateQuantity()) { quantity.reportValidity(); quantity.focus(); return; }
     const first = sheets.length;
     for (let i = 0; i < count; i++) {
       let n = 1; while (sheets.some(s => s.name === `${side} ${n}`)) n++;
@@ -62,39 +75,27 @@ export function installLiveFlowSidebar(): void {
   }
   const addAff = button('+ Aff', () => newSheet('Aff')); addAff.classList.add('lf-aff');
   const addNeg = button('+ Neg', () => newSheet('Neg')); addNeg.classList.add('lf-neg');
-  group('Add flows', addAff, addNeg, quantity);
-  const sheetPicker = document.createElement('select'); sheetPicker.setAttribute('aria-label', 'Existing flows');
-  sheetPicker.addEventListener('change', () => switchSheet(Number(sheetPicker.value)));
-  const rename = button('Rename', () => {
-    const sheet = sheets[active]; if (!sheet) return;
-    nameEdit.value = sheet.name; nameEdit.hidden = false; nameEdit.focus(); nameEdit.select();
+  group('Add flows', addAff, addNeg, quantityControl);
+  const jumpLabel = document.createElement('span');
+  const arrow = document.createElement('span'); arrow.className = 'ribbon-doc-menu-arrow pmd-icon pmd-icon-chevron-down'; arrow.setAttribute('aria-hidden', 'true');
+  function updateSpeech() { jumpLabel.textContent = speeches[selectedCol] ?? speeches[0]; }
+  const jump = button('', () => {
+    openDocMenu(jump, null, [{title: '', items: speeches.map(speech => ({label: speech, run: () => {}}))}], {
+      runWithoutView: true, restoreFocus: true, onSelect: item => {
+        const c = speeches.findIndex(speech => speech === item.label); if (c < 0) return;
+        selectedCol = c; updateSpeech();
+        const heading = headings.cells[c]; if (heading) scroll.scrollLeft += heading.getBoundingClientRect().left - scroll.getBoundingClientRect().left;
+      },
+    });
   });
-  const nameEdit = document.createElement('input'); nameEdit.hidden = true; nameEdit.setAttribute('aria-label', 'Rename current flow');
-  function finishRename(save: boolean) {
-    if (nameEdit.hidden) return;
-    const sheet = sheets[active]; const name = nameEdit.value.trim(); nameEdit.hidden = true;
-    if (save && sheet && name) { sheet.name = name; renderTabs(); }
-  }
-  nameEdit.addEventListener('blur', () => finishRename(true));
-  nameEdit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); finishRename(e.key === 'Enter'); rename.focus(); } });
-  const remove = button('Delete', () => {
-    const sheet = sheets[active]; if (!sheet) return;
-    if (sheet.rows.some(row => row.some(v => v.trim())) && !window.confirm(`Delete “${sheet.name}” and its arguments?`)) return;
-    sheets.splice(active, 1); switchSheet(Math.min(active, sheets.length - 1));
-  });
-  group('Manage flows', sheetPicker, rename, remove, nameEdit);
-  const jump = document.createElement('select'); jump.setAttribute('aria-label', 'Jump to speech');
-  jump.append(new Option('Choose speech', ''));
-  speeches.forEach((speech, i) => jump.append(new Option(speech, String(i))));
-  jump.addEventListener('change', () => {
-    if (jump.value === '') return;
-    const c = Number(jump.value); selectedCol = c;
-    const heading = headings.cells[c]; if (heading) scroll.scrollLeft = scroll.scrollLeft + heading.getBoundingClientRect().left - scroll.getBoundingClientRect().left;
-    jump.value = '';
-  });
+  jump.append(jumpLabel, arrow); jump.title = 'Jump to speech'; jump.setAttribute('aria-label', 'Jump to speech'); jump.setAttribute('aria-haspopup', 'true'); jump.setAttribute('aria-expanded', 'false'); updateSpeech();
   group('Jump to speech', jump);
   group('Zoom', button('−', () => changeZoom(-10)), zoomLabel, button('+', () => changeZoom(10)));
-  group('Panel', button('Close', () => { setOpen(false); toggle.focus(); }));
+  const collapse = button('', () => setCollapsed(true)); collapse.title = 'Collapse flow'; collapse.setAttribute('aria-label', 'Collapse flow'); collapse.append(icon('chevron-right'));
+  const close = button('', () => { setOpen(false); toggle.focus(); }); close.title = 'Close flow'; close.setAttribute('aria-label', 'Close flow'); close.append(icon('close')); group('Panel', collapse, close);
+  const collapsedBar = document.createElement('div'); collapsedBar.className = 'liveflow-toolbar lf-collapsed-bar'; collapsedBar.hidden = true;
+  const expand = button('', () => setCollapsed(false)); expand.className = 'ribbon-doc-menu-btn'; expand.title = 'Expand flow'; expand.setAttribute('aria-label', 'Expand flow'); expand.append(icon('chevron-left'));
+  const collapsedClose = button('', () => { setOpen(false); toggle.focus(); }); collapsedClose.className = 'ribbon-doc-menu-btn'; collapsedClose.title = 'Close flow'; collapsedClose.setAttribute('aria-label', 'Close flow'); collapsedClose.append(icon('close')); collapsedBar.append(expand, collapsedClose);
   const scroll = document.createElement('div'); scroll.className = 'liveflow-scroll';
   const table = document.createElement('table');
   const headings = table.createTHead().insertRow();
@@ -121,7 +122,7 @@ export function installLiveFlowSidebar(): void {
       const field = document.createElement('textarea'); field.rows = 1; field.value = values[c] ?? '';
       field.setAttribute('aria-label', `${speech}, argument ${r + 1}`);
       field.addEventListener('input', () => { values[c] = field.value; resizeField(field); });
-      field.addEventListener('focus', () => { selectedCol = c; if (!drag) { anchor = {r,c}; selectRange(anchor, anchor); } });
+      field.addEventListener('focus', () => { selectedCol = c; updateSpeech(); if (!drag) { anchor = {r,c}; selectRange(anchor, anchor); } });
       field.addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
         const cell = {r,c};
@@ -156,16 +157,44 @@ export function installLiveFlowSidebar(): void {
   }
   function appendRow() { const sheet = sheets[active]; if (!sheet) return; const values = emptyRow(); sheet.rows.push(values); renderRow(values, rows.rows.length); }
   function renderTabs() {
-    tabs.replaceChildren(); sheetPicker.replaceChildren();
+    tabs.replaceChildren();
     sheets.forEach((sheet, i) => {
-      const tab = button(sheet.name, () => switchSheet(i)); tab.className = sheet.side === 'Aff' ? 'lf-aff' : 'lf-neg';
-      tab.setAttribute('aria-pressed', String(i === active)); tabs.append(tab);
-      sheetPicker.append(new Option(sheet.name, String(i)));
+      const tab = button(sheet.name, () => {
+        if (active !== i) switchSheet(i);
+        else tab.focus();
+      });
+      tab.className = sheet.side === 'Aff' ? 'lf-aff' : 'lf-neg';
+      tab.setAttribute('aria-pressed', String(i === active));
+      tab.title = 'Double-click to rename; Delete to remove';
+      function renameTab() {
+        const edit = document.createElement('input'); edit.value = sheet.name; edit.setAttribute('aria-label', 'Rename flow');
+        edit.className = 'lf-tab-edit'; tab.replaceWith(edit); edit.focus(); edit.select();
+        let finished = false;
+        function finish(save: boolean) {
+          if (finished) return; finished = true;
+          if (save && edit.value.trim()) sheet.name = edit.value.trim();
+          tab.textContent = sheet.name; edit.replaceWith(tab); tab.focus();
+        }
+        edit.addEventListener('blur', () => finish(true));
+        edit.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(e.key === 'Enter'); }
+        });
+      }
+      tab.addEventListener('dblclick', renameTab);
+      tab.addEventListener('keydown', e => {
+        if (e.key === 'F2') { e.preventDefault(); renameTab(); }
+        if (e.key !== 'Delete') return;
+        e.preventDefault(); e.stopPropagation();
+        if (sheet.rows.some(row => row.some(v => v.trim())) && !window.confirm(`Delete “${sheet.name}” and its arguments?`)) return;
+        sheets.splice(i, 1); renderTabs(); switchSheet(Math.min(i, sheets.length - 1));
+      });
+      tabs.append(tab);
     });
-    sheetPicker.value = String(active); sheetPicker.disabled = rename.disabled = remove.disabled = !sheets.length;
   }
   function switchSheet(index: number) {
-    active = index; selectedCol = 0; anchor = rangeEnd = null; selected.clear(); rows.replaceChildren(); renderTabs();
+    active = index; selectedCol = 0; updateSpeech(); anchor = rangeEnd = null; selected.clear(); rows.replaceChildren();
+    for (const [i, tab] of Array.from(tabs.querySelectorAll('button')).entries()) tab.setAttribute('aria-pressed', String(i === active));
+    if (tabs.children.length !== sheets.length) renderTabs();
     sheets[index]?.rows.forEach(renderRow); scroll.scrollTop = 0; scroll.scrollLeft = 0; resizeFields();
   }
   panel.addEventListener('pointermove', event => {
@@ -193,16 +222,25 @@ export function installLiveFlowSidebar(): void {
     event.clipboardData.setData('text/plain', lines.join('\n')); event.preventDefault();
   });
   scroll.append(table);
-  const grip = document.createElement('div'); grip.className = 'liveflow-grip'; grip.title = 'Drag to resize flow';
-  grip.addEventListener('pointerdown', event => { grip.setPointerCapture(event.pointerId); event.preventDefault(); });
+  const grip = document.createElement('div'); grip.className = 'liveflow-grip pmd-comments-resize-handle'; grip.title = 'Drag to resize flow';
+  grip.addEventListener('pointerdown', event => { if (event.button !== 0) return; grip.setPointerCapture(event.pointerId); panel.classList.add('pmd-comments-resizing'); document.body.classList.add('pmd-comments-resize-active'); event.preventDefault(); });
   grip.addEventListener('pointermove', event => {
     if (!grip.hasPointerCapture(event.pointerId)) return;
     const width = Math.min(window.innerWidth * .75, Math.max(240, window.innerWidth - event.clientX));
     document.body.style.setProperty('--liveflow-width', `${width}px`);
   });
-  panel.append(grip, toolbar, tabs, scroll, footer);
+  grip.addEventListener('lostpointercapture', () => { panel.classList.remove('pmd-comments-resizing'); document.body.classList.remove('pmd-comments-resize-active'); });
+  panel.append(grip, toolbar, tabs, scroll, footer, collapsedBar);
+  function setCollapsed(value: boolean, focus = true) {
+    if (jump.getAttribute('aria-expanded') === 'true' || quantityPicker.getAttribute('aria-expanded') === 'true') closeDocMenu();
+    panel.classList.toggle('lf-collapsed', value); document.body.classList.toggle('liveflow-collapsed', value);
+    collapsedBar.hidden = !value;
+    if (!value && !panel.hidden) resizeFields();
+    if (focus) (value ? expand : collapse).focus();
+  }
   panel.addEventListener('keydown', event => event.stopPropagation());
   function setOpen(open: boolean) {
+    if (!open) setCollapsed(false, false);
     panel.hidden = !open; document.body.classList.toggle('liveflow-open', open);
     toggle.setAttribute('aria-expanded', String(open)); if (open) resizeFields();
   }

@@ -2888,6 +2888,29 @@ ipcMain.handle('host:flow-post', async (_event, appId: string, route: string, bo
 // never call it, and the absent handlers make any stray call reject
 // into the callers' existing catch paths.
 if (LIVEFLOW_EXTERNAL_INTEGRATIONS && !LITE_BUILD) registerPairingIpc();
+else if (!LIVEFLOW_EXTERNAL_INTEGRATIONS) {
+  // Keep the renderer IPC contract available without loading keys, accounts,
+  // inbox files or starting any external delivery services.
+  const disabledAccount = () => ({ enabled: false, connected: false, expiresAt: 0, email: '' });
+  ipcMain.handle('host:pairing-account-status', disabledAccount);
+  ipcMain.handle('host:pairing-disconnect-account', disabledAccount);
+  ipcMain.handle('host:pairing-connect-account', () => ({ ok: false, error: 'disabled' }));
+  ipcMain.handle('host:pairing-configure', () => ({ ownCode: '' }));
+  ipcMain.handle('host:pairing-regenerate-key', () => ({ ownCode: '' }));
+  ipcMain.handle('host:pairing-inbox-list', () => []);
+  ipcMain.handle('host:pairing-send', (_event, payload: { recipientCodes?: unknown }) => ({
+    ok: 0,
+    fail: Array.isArray(payload?.recipientCodes) ? payload.recipientCodes.length : 0,
+    authFail: 0,
+  }));
+  ipcMain.handle('host:collab-relay-defaults', () => ({ url: '', token: '', routingCode: '' }));
+  for (const channel of [
+    'host:pairing-inbox-remove', 'host:pairing-inbox-clear',
+    'host:pairing-inbox-mark-read', 'host:pairing-inbox-mark-read-one',
+    'host:pairing-inbox-set-note', 'host:pairing-inbox-set-tags',
+    'host:pairing-inbox-set-archived', 'host:pairing-inbox-set-subject',
+  ]) ipcMain.handle(channel, () => undefined);
+}
 // The plugin installer's allowlist fetch rides the same relay (and the
 // same self-hosted override) as pairing — a getter, so a settings change
 // takes effect without a restart. The route itself is ungated.

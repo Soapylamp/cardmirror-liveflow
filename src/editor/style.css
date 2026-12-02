@@ -1289,7 +1289,7 @@ html:has(body.pmd-speech-banner-visible) {
 #ribbon button[hidden] {
   display: none !important;
 }
-#ribbon button {
+:is(#ribbon, .liveflow-toolbar) button {
   font-family: inherit;
   background: var(--pmd-c-bg);
   border: 1px solid var(--pmd-c-border);
@@ -1306,7 +1306,7 @@ html:has(body.pmd-speech-banner-visible) {
   box-sizing: border-box;
 }
 
-#ribbon button:hover:not(:disabled) {
+:is(#ribbon, .liveflow-toolbar) button:hover:not(:disabled) {
   background: var(--pmd-c-hover);
 }
 
@@ -1729,7 +1729,7 @@ body:not(.pmd-inplace-save) #autosave-btn { display: none; }
    (ID + element specificity). Without the prefix, height / width /
    border / background are silently inherited and the color panel
    buttons render at 1.7rem with the wrong chrome. */
-#ribbon .ribbon-color-control button {
+:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button {
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
@@ -1742,20 +1742,20 @@ body:not(.pmd-inplace-save) #autosave-btn { display: none; }
   height: auto;
   width: auto;
 }
-#ribbon .ribbon-color-control button:hover {
+:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button:hover {
   background: var(--pmd-c-button-hover);
   border-color: var(--pmd-c-border-soft);
 }
-#ribbon .ribbon-color-control button:focus-visible {
+:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button:focus-visible {
   outline: 2px solid var(--pmd-c-focus);
   outline-offset: -2px;
 }
 
-/* Specificity note: the parent `#ribbon .ribbon-color-control button`
+/* Specificity note: the parent `:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button`
    rule (1,1,1) sets `width: auto` to release the generic
    `#ribbon button` 1.7rem default. We need (1,2,1) here to beat it,
    hence the wrapper class is included in the selector. */
-#ribbon .ribbon-color-control button.ribbon-color-main {
+:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button.ribbon-color-main {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -1786,7 +1786,7 @@ body:not(.pmd-inplace-save) #autosave-btn { display: none; }
 
 /* Arrow is intentionally narrower than the main button — visually
    subordinate — but wide enough to be a comfortable click target. */
-#ribbon .ribbon-color-control button.ribbon-color-arrow {
+:is(#ribbon, .liveflow-toolbar) .ribbon-color-control button.ribbon-color-arrow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1892,7 +1892,7 @@ html.pmd-numbering-hidden #numbering-panel {
    Numeric input on the left, dropdown arrow on the right (split-
    button shape that matches the colors). The input shows the current
    effective font-size in pt; Enter / blur applies. */
-#ribbon .ribbon-font-size-input {
+:is(#ribbon, .liveflow-toolbar) .ribbon-font-size-input {
   /* Match the main-button width (1.75rem) of the color controls so
      the right column (font color over font size) reads as one stack
      of equal-width controls. The arrow that follows sits at the
@@ -1913,12 +1913,12 @@ html.pmd-numbering-hidden #numbering-panel {
   appearance: textfield;
   -moz-appearance: textfield;
 }
-#ribbon .ribbon-font-size-input::-webkit-outer-spin-button,
-#ribbon .ribbon-font-size-input::-webkit-inner-spin-button {
+:is(#ribbon, .liveflow-toolbar) .ribbon-font-size-input::-webkit-outer-spin-button,
+:is(#ribbon, .liveflow-toolbar) .ribbon-font-size-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-#ribbon .ribbon-font-size-input:focus-visible {
+:is(#ribbon, .liveflow-toolbar) .ribbon-font-size-input:focus-visible {
   outline: 2px solid var(--pmd-c-focus);
   outline-offset: -2px;
 }
@@ -7490,7 +7490,7 @@ html.pmd-nav-flat .pmd-nav-type-analytic:hover .pmd-nav-label {
   background: var(--pmd-c-button-active);
 }
 
-#ribbon .ribbon-doc-menu-btn {
+:is(#ribbon, .liveflow-toolbar) .ribbon-doc-menu-btn {
   height: 1.45rem;
   width: auto;
   /* Compact side padding leaves room for each label and chevron
@@ -8836,7 +8836,8 @@ body:not(.pmd-multi-doc):has(#comments-column:not([hidden])) .pmd-editor-row {
   transition: background-color 0.1s ease;
 }
 .pmd-comments-resize-handle:hover,
-.pmd-comments-column.pmd-comments-resizing .pmd-comments-resize-handle {
+.pmd-comments-column.pmd-comments-resizing .pmd-comments-resize-handle,
+#liveflow-sidebar.pmd-comments-resizing .pmd-comments-resize-handle {
   background: var(--pmd-c-accent-soft);
 }
 body.pmd-comments-resize-active {
@@ -18096,25 +18097,29 @@ body.liveflow-open:not(.pmd-multi-doc):not(.pmd-mobile):not(.pmd-recovery-active
 #liveflow-sidebar .lf-neg { color: var(--lf-neg); }
 #liveflow-sidebar textarea { display: block; box-sizing: border-box; width: 100%; min-height: calc(27px * var(--lf-scale)); resize: none; overflow: hidden; font: inherit; line-height: 1.35; padding: 4px 6px; color: inherit; background: transparent; border: 0; border-radius: 0; outline: none; }
 #liveflow-sidebar td:focus-within { outline: 2px solid var(--lf-select); outline-offset: -2px; }
-#liveflow-sidebar button { font: inherit; color: inherit; background: var(--pmd-c-surface); border: 1px solid var(--pmd-c-border); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+#liveflow-sidebar :is(.liveflow-tabs, .liveflow-footer) button { font: inherit; color: inherit; background: var(--pmd-c-surface); border: 1px solid var(--pmd-c-border); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
 #liveflow-sidebar button.lf-aff { color: var(--lf-aff); }
 #liveflow-sidebar button.lf-neg { color: var(--lf-neg); }
 .liveflow-footer span { color: var(--pmd-c-text-secondary); font-size: 11px; }
-.liveflow-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 3; }
-.liveflow-grip:hover { background: var(--lf-select); }
-.liveflow-toolbar { flex-wrap: nowrap; overflow-x: auto; align-items: stretch; gap: 0; padding: 4px 0; flex: 0 0 auto; }
-.liveflow-toolbar input { width: 100px; min-width: 0; font: inherit; color: inherit; background: var(--pmd-c-bg); border: 1px solid var(--pmd-c-border); padding: 4px; }
+.liveflow-grip { touch-action: none; }
+.liveflow-toolbar { flex-wrap: nowrap; overflow-x: auto; align-items: center; gap: 0; padding: 4px 0.5rem; flex: 0 0 auto; border-bottom: 1px solid var(--pmd-c-border-soft); }
 .liveflow-tabs { flex: 0 0 auto; padding: 3px 6px 0; border-bottom: 1px solid var(--pmd-c-border); background: var(--pmd-c-surface); }
-
-/* Horizontal ribbon groups, independent of document commands. */
-.lf-ribbon-group { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: space-between; gap: 4px; padding: 0 8px; border-right: 1px solid var(--pmd-c-border); }
+.lf-ribbon-group { flex: 0 0 auto; padding: 0 0.5rem; border-right: 1px solid var(--pmd-c-divider); gap: 3px; }
+.lf-ribbon-group:first-child { padding-left: 0; }
 .lf-ribbon-group:last-child { border-right: 0; }
-.lf-ribbon-group > span { text-align: center; font-size: 10px; color: var(--pmd-c-text-secondary); }
-.lf-ribbon-controls { display: flex; align-items: center; gap: 4px; min-height: 28px; }
-#liveflow-sidebar .lf-ribbon-controls button { white-space: nowrap; padding: 3px 6px; }
-#liveflow-sidebar .lf-ribbon-controls input[type=number] { width: 48px; }
-#liveflow-sidebar .lf-ribbon-controls select { max-width: 125px; font: inherit; color: inherit; background: var(--pmd-c-bg); border: 1px solid var(--pmd-c-border); border-radius: 3px; padding: 3px; }
+
+.liveflow-toolbar button { white-space: nowrap; color: inherit; }
+.lf-tab-edit { font: inherit; color: inherit; background: var(--pmd-c-bg); border: 1px solid var(--pmd-c-focus); width: 8rem; }
+#liveflow-sidebar .liveflow-tabs button:focus-visible { outline: 2px solid var(--pmd-c-focus); outline-offset: -2px; }
 #liveflow-sidebar .liveflow-tabs button { border: 0; border-radius: 3px 3px 0 0; }
 #liveflow-sidebar td.lf-selected { background: color-mix(in srgb, var(--lf-select) 14%, transparent); box-shadow: inset 0 0 0 1px var(--lf-select); }
 #liveflow-toggle { width: auto; min-width: 4.5rem; padding: 0 0.55rem; font-weight: 600; flex-shrink: 0; }
 #liveflow-toggle[aria-expanded=true] { background: var(--pmd-c-accent); color: var(--pmd-c-text-on-accent); }
+
+/* Keep the saved expanded width intact while reserving only a narrow rail. */
+body.liveflow-collapsed { --lf-collapsed-width: 2.5rem; }
+#liveflow-sidebar.lf-collapsed { width: var(--lf-collapsed-width); }
+body.liveflow-open.liveflow-collapsed:not(.pmd-multi-doc):not(.pmd-mobile):not(.pmd-recovery-active) :is(#app, #comments-column, #speech-doc-banner) { right: var(--lf-collapsed-width); }
+#liveflow-sidebar.lf-collapsed > :not(.lf-collapsed-bar) { display: none; }
+.lf-collapsed-bar[hidden] { display: none; }
+.lf-collapsed-bar { flex-direction: column; gap: 3px; padding: 4px 0; }

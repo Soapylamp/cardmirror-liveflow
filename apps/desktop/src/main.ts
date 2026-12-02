@@ -15,6 +15,7 @@
  *     journals, and auto-update.
  */
 
+import { LIVEFLOW_NAME, LIVEFLOW_EXTERNAL_INTEGRATIONS, LIVEFLOW_UPDATES } from './liveflow-profile.js';
 import { arrangementRects, type ArrangeOptions } from './arrange-windows.js';
 import {
   fallbackRestoreRect,
@@ -140,7 +141,7 @@ import { hardenStdio } from './stdio-harden.js';
 // main-process crash dialog. Nothing may log before this line.
 hardenStdio();
 
-const DEV_SERVER_URL = 'http://localhost:5173';
+const DEV_SERVER_URL = 'http://127.0.0.1:5187';
 
 /** Where the app's own pages come from: the Vite dev server in development,
  *  the packaged renderer files otherwise. Used by the navigation guard. */
@@ -204,7 +205,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // pull the dump from there manually and attach it to a bug report.
 // No telemetry, no remote endpoint, no third-party SDK.
 crashReporter.start({
-  productName: 'CardMirror',
+  productName: LIVEFLOW_NAME,
   companyName: 'CardMirror',
   submitURL: '',
   uploadToServer: false,
@@ -517,7 +518,7 @@ function createWindow(initialDoc?: InitialDocPayload): BrowserWindow {
     // degradation from there.
     minWidth: 0,
     minHeight: 0,
-    title: 'CardMirror',
+    title: LIVEFLOW_NAME,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -822,6 +823,7 @@ ipcMain.handle('host:toggle-devtools', (event) => {
  *  of running; the renderer path returns `'dev'` so the UI can
  *  do the same. */
 ipcMain.handle('host:check-for-updates', async () => {
+  if (!LIVEFLOW_UPDATES) return { status: 'error', message: 'Updates disabled in LiveFlow.' };
   if (!app.isPackaged) return { status: 'dev' };
   return new Promise<{ status: 'latest' | 'updating' | 'error'; message?: string }>((resolve) => {
     const offNotAvailable = (): void => {
@@ -2861,20 +2863,22 @@ ipcMain.handle('host:open-path-release', async (event, p: string) => {
 registerVoiceIpc();
 
 // Verbatim Flow bridge (Windows COM → Excel). No-ops off Windows.
-registerFlowIpc();
+registerFlowIpc(LIVEFLOW_EXTERNAL_INTEGRATIONS);
 
 // cardmirror-bridge plugin surface (plugin API v1): jump broadcast via
 // the fast-paste bridge, plus flow-app discovery / POST relay from the
 // shared handshake directory. Tokens never reach the renderer.
 ipcMain.handle('host:plugin-jump', async (_event, source: string) => {
   if (typeof source !== 'string') return { ok: false, error: 'bad-request' };
+  if (!LIVEFLOW_EXTERNAL_INTEGRATIONS) return { ok: false, error: 'disabled-in-liveflow' };
   return broadcastJump(source);
 });
-ipcMain.handle('host:flow-apps', async () => scanFlowApps());
+ipcMain.handle('host:flow-apps', async () => LIVEFLOW_EXTERNAL_INTEGRATIONS ? scanFlowApps() : []);
 ipcMain.handle('host:flow-post', async (_event, appId: string, route: string, body: unknown) => {
   if (typeof appId !== 'string' || typeof route !== 'string') {
     return { ok: false, error: 'no-such-app' };
   }
+  if (!LIVEFLOW_EXTERNAL_INTEGRATIONS) return { ok: false, error: 'no-such-app' };
   return flowPost(appId, route, body);
 });
 
@@ -2883,7 +2887,7 @@ ipcMain.handle('host:flow-post', async (_event, appId: string, route: string, bo
 // Lite: no pairing/relay IPC at all — the renderer's own lite gates
 // never call it, and the absent handlers make any stray call reject
 // into the callers' existing catch paths.
-if (!LITE_BUILD) registerPairingIpc();
+if (LIVEFLOW_EXTERNAL_INTEGRATIONS && !LITE_BUILD) registerPairingIpc();
 // The plugin installer's allowlist fetch rides the same relay (and the
 // same self-hosted override) as pairing — a getter, so a settings change
 // takes effect without a restart. The route itself is ungated.
@@ -3495,6 +3499,7 @@ interface UpdateCheckOpts {
  *  dialog only for the manual path (`opts.alertOnLatest`); the
  *  auto-launch path is a complete no-op in dev. */
 function runUpdateCheck(opts: UpdateCheckOpts): void {
+  if (!LIVEFLOW_UPDATES) return;
   if (LITE_BUILD) return; // Lite never contacts the update host
   if (!app.isPackaged) {
     if (opts.alertOnLatest) {
@@ -3774,7 +3779,7 @@ function openTimerWindow(popoutOpts?: TimerPopoutOpts): void {
     skipTaskbar: true,
     alwaysOnTop: true,
     show: false,
-    title: 'Timer — CardMirror',
+    title: `Timer — ${LIVEFLOW_NAME}`,
     webPreferences: {
       // Minimal dedicated preload: exposes ONLY a resize call (see
       // timer-popout-preload.ts). Everything else the pop-out does
@@ -3928,6 +3933,7 @@ ipcMain.handle('host:update-chip-state', () => updateChip);
 /** Chip click: 'ready' (staged) → quit + install now; 'available'
  *  (macOS, not stageable yet) → open the release page. */
 ipcMain.handle('host:update-chip-action', () => {
+  if (!LIVEFLOW_UPDATES) return;
   if (!updateChip) return;
   if (fakeUpdateChip) {
     console.log('Update chip clicked (CM_FAKE_UPDATE): no action in a dev build.');
@@ -3966,6 +3972,7 @@ ipcMain.handle('host:update-chip-action', () => {
 });
 
 function startAutoUpdate(): void {
+  if (!LIVEFLOW_UPDATES) return;
   if (!app.isPackaged) return;
   // macOS: Squirrel.Mac can't INSTALL into unsigned/self-signed builds,
   // but electron-updater's download path (zip + sha512 verification
@@ -4050,7 +4057,7 @@ function startAutoUpdate(): void {
 // below — bail out of this process cleanly.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
-  app.quit();
+  app.exit(0);
 } else {
   // Another instance was launched (typically by the OS handing
   // us a file via "Open with"). Argv contains the new instance's
@@ -4150,7 +4157,7 @@ void app.whenReady().then(() => {
     },
     speechUid: () => speechRegistration?.uid ?? null,
   });
-  void startFastPasteBridge().then(async () => {
+  if (LIVEFLOW_EXTERNAL_INTEGRATIONS) void startFastPasteBridge().then(async () => {
     const ep = getRunningEndpoint();
     if (ep) {
       try {
@@ -4209,8 +4216,8 @@ app.on('will-quit', (event) => {
       });
     return;
   }
-  void stopFastPasteBridge();
+  if (LIVEFLOW_EXTERNAL_INTEGRATIONS) void stopFastPasteBridge();
   // Clears only the SESSION half (port/token); the identity file persists
   // so flow-app pickers can still list a closed CardMirror.
-  void deleteCardmirrorHandshake();
+  if (LIVEFLOW_EXTERNAL_INTEGRATIONS) void deleteCardmirrorHandshake();
 });

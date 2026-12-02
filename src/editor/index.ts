@@ -8596,12 +8596,12 @@ function updateWindowTitle(): void {
   if (multiDocActive && multiDocGetAllFilenames) {
     const names = multiDocGetAllFilenames().filter((n): n is string => !!n);
     document.title = names.length > 0
-      ? `${names.join(' · ')} — CardMirror`
-      : 'CardMirror';
+      ? `${names.join(' · ')} — CardMirror LiveFlow`
+      : 'CardMirror LiveFlow';
   } else {
     document.title = focused.filename
-      ? `${withViewNumber(focused.filename)} — CardMirror`
-      : hasSiblingWindows() ? `${withViewNumber('Untitled')} — CardMirror` : 'CardMirror';
+      ? `${withViewNumber(focused.filename)} — CardMirror LiveFlow`
+      : hasSiblingWindows() ? `${withViewNumber('Untitled')} — CardMirror LiveFlow` : 'CardMirror LiveFlow';
   }
   // In-app filename chip. The chip itself is CSS-hidden in
   // multi-pane mode (each per-pane chip shows the pane's own

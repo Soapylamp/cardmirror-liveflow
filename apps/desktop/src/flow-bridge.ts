@@ -169,7 +169,13 @@ function runVerb(verb: Verb, opts: { payload?: unknown; force?: boolean } = {}):
 
 /** Register the Flow IPC channels. Safe to call on any platform — the
  *  handlers just resolve "windows-only" off Windows. */
-export function registerFlowIpc(): void {
+export function registerFlowIpc(enabled = true): void {
+  if (!enabled) {
+    for (const verb of ['available', 'send', 'pull', 'create', 'start']) {
+      ipcMain.handle(`host:flow-${verb}`, () => ({ ok: false, available: false, error: 'disabled-in-liveflow' }));
+    }
+    return;
+  }
   ipcMain.handle('host:flow-available', () => runVerb('available'));
   ipcMain.handle('host:flow-send', (_e, payload: { cells: string[] }, force?: boolean) =>
     runVerb('send', { payload, force: !!force }),

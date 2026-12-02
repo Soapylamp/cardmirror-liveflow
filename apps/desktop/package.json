@@ -1,7 +1,7 @@
 {
   "name": "@cardmirror/desktop",
   "version": "1.18.2",
-  "description": "CardMirror — Electron desktop wrapper",
+  "description": "CardMirror \u2014 Electron desktop wrapper",
   "author": "Anthony Trufanov",
   "homepage": "https://github.com/ant981228/cardmirror",
   "private": true,
@@ -12,24 +12,24 @@
     "build:service": "node scripts/build-file-index-service.cjs",
     "build": "tsc -p tsconfig.json",
     "build:renderer": "npm --prefix ../.. run build -- --base=./",
-    "start:web": "npm --prefix ../.. run dev",
-    "start:electron": "wait-on http://localhost:5173 && electron .",
+    "start:web": "npm --prefix ../.. run dev -- --host 127.0.0.1 --port 5187 --strictPort",
+    "start:electron": "wait-on http://127.0.0.1:5187 && electron .",
     "dev": "npm run build:native && npm run build:main && npm run build:service && concurrently --kill-others-on-fail --names \"vite,electron\" --prefix-colors \"cyan,magenta\" \"npm:start:web\" \"npm:start:electron\"",
     "build:native": "node scripts/build-ax-suppress.cjs",
-    "pack": "npm run fetch:koffi-cross && npm run build:native && npm run build:renderer && npm run build:main && npm run build:service && electron-builder --dir",
-    "dist": "npm run fetch:koffi-cross && npm run build:native && npm run build:renderer && npm run build:main && npm run build:service && electron-builder",
-    "release": "npm run fetch:koffi-cross && npm run build:native && npm run build:renderer && npm run build:main && npm run build:service && electron-builder --publish always",
+    "pack": "node -e \"console.error('LiveFlow packaging/publishing blocked pending review'); process.exit(1)\"",
+    "dist": "node -e \"console.error('LiveFlow packaging/publishing blocked pending review'); process.exit(1)\"",
+    "release": "node -e \"console.error('LiveFlow packaging/publishing blocked pending review'); process.exit(1)\"",
     "fetch:koffi-cross": "bash scripts/fetch-koffi-cross.sh",
-    "pack:lite": "node scripts/inject-lite-build.cjs 1 && VITE_LITE=1 npm run pack -- -c.productName=\"CardMirror Lite\" -c.appId=com.cardmirror.lite -c.executableName=\"CardMirror Lite\"; node scripts/inject-lite-build.cjs 0",
-    "dist:lite": "node scripts/inject-lite-build.cjs 1 && VITE_LITE=1 npm run dist -- -c.appId=com.cardmirror.lite -c.productName=\"CardMirror Lite\" -c.mac.artifactName=\"CardMirror-Lite-${version}-${arch}.${ext}\" -c.win.artifactName=\"CardMirror-Lite-Setup-${version}.${ext}\" -c.linux.artifactName=\"cardmirror-lite-${version}.${ext}\" -c.executableName=\"CardMirror Lite\" -c.linux.executableName=cardmirror-lite; node scripts/inject-lite-build.cjs 0"
+    "pack:lite": "node -e \"console.error('LiveFlow packaging/publishing blocked pending review'); process.exit(1)\"",
+    "dist:lite": "node -e \"console.error('LiveFlow packaging/publishing blocked pending review'); process.exit(1)\""
   },
   "build": {
-    "appId": "com.cardmirror.app",
-    "productName": "CardMirror",
-    "executableName": "cardmirror",
+    "appId": "com.cardmirror.liveflow",
+    "productName": "CardMirror LiveFlow",
+    "executableName": "cardmirror-liveflow",
     "electronVersion": "42.2.0",
     "directories": {
-      "output": "release",
+      "output": "release-liveflow",
       "buildResources": "build"
     },
     "files": [
@@ -64,14 +64,6 @@
       {
         "from": "build/docx.ico",
         "to": "docx.ico"
-      }
-    ],
-    "fileAssociations": [
-      {
-        "ext": "cmir",
-        "name": "CardMirror Document",
-        "description": "CardMirror native document",
-        "role": "Editor"
       }
     ],
     "mac": {
@@ -126,7 +118,7 @@
           ]
         }
       ],
-      "artifactName": "cardmirror-${version}.${ext}"
+      "artifactName": "cardmirror-liveflow-${version}.${ext}"
     },
     "pacman": {
       "depends": [
@@ -144,11 +136,6 @@
         "snappy",
         "libxcrypt-compat"
       ]
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "ant981228",
-      "repo": "cardmirror"
     },
     "afterSign": "scripts/sign-mac.js"
   },

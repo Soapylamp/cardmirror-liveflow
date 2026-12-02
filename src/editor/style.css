@@ -18054,3 +18054,38 @@ body.pmd-multi-doc #collab-chip {
   color: var(--pmd-c-text);
   text-decoration: underline;
 }
+
+/* LiveFlow scratchpad: reserve viewport space only in single-document mode. */
+body { --liveflow-width: min(42vw, 680px); }
+#liveflow-sidebar {
+  position: fixed;
+  top: var(--ribbon-height);
+  right: 0;
+  bottom: var(--status-bar-height);
+  width: var(--liveflow-width);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--pmd-c-bg);
+  color: var(--pmd-c-text);
+  border-left: 1px solid var(--pmd-c-border);
+  font: 0.85rem var(--pmd-ui-font);
+  z-index: 101;
+}
+#liveflow-sidebar[hidden], html.pmd-home-active #liveflow-sidebar,
+body.pmd-multi-doc #liveflow-sidebar, body.pmd-mobile #liveflow-sidebar,
+body.pmd-recovery-active #liveflow-sidebar,
+body.pmd-multi-doc #liveflow-toggle, body.pmd-mobile #liveflow-toggle,
+body.pmd-recovery-active #liveflow-toggle { display: none; }
+body.liveflow-open:not(.pmd-multi-doc):not(.pmd-mobile):not(.pmd-recovery-active) :is(#app, #comments-column, #speech-doc-banner) {
+  right: var(--liveflow-width);
+}
+.liveflow-header { display: flex; align-items: center; justify-content: space-between; padding: 8px; background: var(--pmd-c-surface); }
+.liveflow-note { margin: 8px; color: var(--pmd-c-text-secondary); }
+.liveflow-scroll { min-height: 0; flex: 1; overflow: auto; padding: 8px; }
+#liveflow-sidebar table { border-collapse: collapse; table-layout: fixed; width: 1120px; }
+#liveflow-sidebar :is(th, td) { border: 1px solid var(--pmd-c-border); padding: 4px; vertical-align: top; }
+#liveflow-sidebar th { position: sticky; top: 0; background: var(--pmd-c-surface); }
+#liveflow-sidebar textarea { box-sizing: border-box; width: 100%; min-height: 64px; resize: vertical; font: inherit; color: inherit; background: var(--pmd-c-bg); border: 1px solid var(--pmd-c-border-soft); }
+#liveflow-sidebar button { font: inherit; color: inherit; background: var(--pmd-c-surface); border: 1px solid var(--pmd-c-border); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.liveflow-scroll > button { margin-top: 8px; }

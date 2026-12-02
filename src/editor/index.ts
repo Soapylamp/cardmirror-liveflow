@@ -32,6 +32,7 @@ import { nativeBytesToDocx } from './native-to-docx.js';
 import type { Thread, Comment } from './comments-plugin.js';
 import type { LocalComment } from './learn-store.js';
 import { NavigationPanel } from './nav-panel.js';
+import { installLiveFlowSidebar } from './liveflow-sidebar.js';
 import { initUpdateChip } from './update-chip.js';
 import { mountTimerUI } from './timer-ui.js';
 import { initTimerAudio } from './timer-audio.js';
@@ -11902,3 +11903,6 @@ setOpenSourceOpener((targetView, pos) => {
     void openFileByPath(abs, abs.split(/[\\/]/).pop() ?? 'source.cmir');
   });
 });
+
+// LiveFlow is a desktop-only scratchpad; leave the browser edition unchanged.
+if (getElectronHost()) installLiveFlowSidebar();

@@ -10417,11 +10417,10 @@ if (!BOOT_MOBILE) {
   // reports NO view while the home screen is up: card INSERTS target
   // the focused doc, which home is covering — the pill toasts instead
   // of writing into a document the user can't see.
-  const { receivePillEl } = mountPairingPills(
-    pillTray,
-    () => (homeScreen.isVisible() ? null : getActiveView()),
-  );
-  initPairingWiring();
+  const { receivePillEl } = getElectronHost()
+    ? { receivePillEl: null } // LiveFlow desktop: external pairing is disabled in main.
+    : mountPairingPills(pillTray, () => (homeScreen.isVisible() ? null : getActiveView()));
+  if (!getElectronHost()) initPairingWiring();
   // The receive pill lives in the HOME SCREEN'S own dock while home is
   // visible — collab invites join a NEW doc, so seeing/accepting them
   // must not require one open, and the pill's home position should be
